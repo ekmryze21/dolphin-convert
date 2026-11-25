@@ -103,6 +103,9 @@ stub ocrmypdf 'echo "$@" >"$HOME/ocr"; cp "${@: -2:1}" "${@: -1}"'
 LANGUAGE=uk go pdf ocr one.pdf
 check "ocr (stubbed)" '[[ $rc == 0 && -s "one (1).pdf" ]] && grep -q -- "-l eng+ukr" "$HOME/ocr"'
 rm "one (1).pdf"
+go pdf ocr one.pdf
+check "ocr adds Ukrainian" 'grep -q -- "-l eng+ukr " "$HOME/ocr"'
+rm "one (1).pdf"
 stub ebook-convert 'echo book >"$2"'
 echo b >b.fb2; go ebook epub b.fb2
 check "ebook (stubbed)" '[[ $rc == 0 && -s b.epub ]]'

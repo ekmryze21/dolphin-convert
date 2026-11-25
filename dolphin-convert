@@ -354,7 +354,7 @@ convert_image() {
 
 convert_pdf() {
   local flag=-png
-  local lang
+  local lang installed code
   case $format in
     txt) run pdftotext -layout "$f" "$part"; return ;;
     merge) cp -- "$f" "$part"; return ;;
@@ -366,8 +366,11 @@ convert_pdf() {
       return 1 ;;
     ocr)
       declare -A ocr_lang=([uk]=ukr [de]=deu [es]=spa [fr]=fra [pl]=pol [nl]=nld [ca]=cat)
-      lang=eng
-      [[ ${ocr_lang[$locale]} ]] && tesseract --list-langs 2>/dev/null | grep -qx "${ocr_lang[$locale]}" && lang+=+${ocr_lang[$locale]}
+      # English always, Ukrainian and the system language if Tesseract has data for them
+      lang=eng installed=$(tesseract --list-langs 2>/dev/null)
+      for code in ukr "${ocr_lang[$locale]}"; do
+        [[ $code && +$lang+ != *"+$code+"* ]] && grep -qx "$code" <<<"$installed" && lang+=+$code
+      done
       run ocrmypdf --skip-text -l "$lang" "$f" "$part"
       return ;;
   esac

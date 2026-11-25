@@ -74,7 +74,7 @@ Optional:
 
 - LibreOffice (`soffice`) for office documents; the Flatpak version is not supported
 - Ghostscript (`gs`) for PDF compression
-- `ocrmypdf` and Tesseract language data for text recognition
+- `ocrmypdf` and Tesseract language data for text recognition: English, and also Ukrainian and the system language if installed
 - Calibre (`ebook-convert`) for e-books; the Flatpak version is not supported
 - `libheif-tools` for HEIC, if ImageMagick was built without it. HEIC also needs an HEVC decoder (`libheif-freeworld` from RPM Fusion on Fedora). The installer offers these
 
