@@ -106,6 +106,9 @@ rm "one (1).pdf"
 go pdf ocr one.pdf
 check "ocr adds Ukrainian" 'grep -q -- "-l eng+ukr " "$HOME/ocr"'
 rm "one (1).pdf"
+stub ebook-convert 'echo other >t.epub; echo book >"$2"'
+echo b >t.fb2; go ebook epub t.fb2
+check "name taken meanwhile" '[[ $rc == 0 && $(<t.epub) == other && $(<"t (1).epub") == book ]]'
 stub ebook-convert 'echo book >"$2"'
 echo b >b.fb2; go ebook epub b.fb2
 check "ebook (stubbed)" '[[ $rc == 0 && -s b.epub ]]'

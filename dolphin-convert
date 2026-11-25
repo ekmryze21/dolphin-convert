@@ -396,8 +396,18 @@ convert_office() {
 # pick_out SUFFIX: set out to a free name next to the source
 pick_out() {
   local n=1
+  suffix=$1
   out=$base$1
   while [[ -e $out || -L $out ]]; do out="$base ($((n++)))$1"; done
+}
+
+# Another conversion of the same file may have taken the name meanwhile
+save_result() {
+  while ! mv -nT -- "$part" "$out" 2>"$tmp/log" || [[ -e $part ]]; do
+    [[ -e $out || -L $out ]] || return 1
+    pick_out "$suffix"
+  done
+  last_out=$out
 }
 
 last_out=
@@ -424,9 +434,8 @@ for f in "$@"; do
   rc=$?
   if [[ $merge ]] && (( rc == 0 )) && mv -- "$part" "$tmp/$(printf %06d "$index").pdf"; then
     done_n=$((done_n + 1))
-  elif [[ ! $merge ]] && (( rc == 0 )) && mv -nT -- "$part" "$out" && [[ ! -e $part ]]; then
+  elif [[ ! $merge ]] && (( rc == 0 )) && save_result; then
     done_n=$((done_n + 1))
-    last_out=$out
   else
     rm -rf "$part"
     failed+=("$name: $([[ $err ]] && t "$err" || tail -n1 "$tmp/log")")
@@ -440,9 +449,7 @@ elif [[ $merge ]]; then
   index=$((total - 1)) base=$merge_base
   pick_out .pdf
   part="${out%/*}/.dolphin-convert-$$.pdf"
-  if run pdfunite "$tmp"/[0-9]*.pdf "$part" && mv -nT -- "$part" "$out" && [[ ! -e $part ]]; then
-    last_out=$out
-  else
+  if ! { run pdfunite "$tmp"/[0-9]*.pdf "$part" && save_result; }; then
     rm -f "$part"
     done_n=0
     failed+=("${out##*/}: $(tail -n1 "$tmp/log")")
