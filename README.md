@@ -105,7 +105,7 @@ Installed with `install.sh`, from the `dolphin-convert` folder:
 
 ## Development
 
-`./test.sh` runs real conversions in a temporary folder with stubbed dialogs. To add a language, copy a file in `lang/` and add its names to `menus/`.
+`./test.sh` runs real conversions in a temporary folder with stubbed dialogs. To translate it into another language, copy a file in `lang/` and add the menu names to `menus/`.
 
 RPM and Arch package files are in `packaging/`.
 
