@@ -12,4 +12,5 @@
 - The installer offers the full ffmpeg and the HEIC decoder from RPM Fusion on Fedora
 - A clear message when ffmpeg lacks an encoder
 - Two conversions of the same file at once no longer lose a result
+- More than a thousand pages can be joined into one PDF
 - RPM and Arch package files

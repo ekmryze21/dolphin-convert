@@ -87,6 +87,10 @@ check "image types" '[[ $(file -b --mime-type "i [x]%d.jpg") == image/jpeg && $(
 for fmt in png jpg txt; do go pdf $fmt doc.pdf; check "pdf $fmt" '(( rc == 0 ))'; done
 go pdf merge doc.pdf one.pdf
 check "merge pdf" '[[ $rc == 0 && $(pdfinfo "doc (1).pdf" | grep -c "^Pages: *3$") == 1 ]]'
+mkdir many
+for i in {1001..1030}; do cp one.pdf many/$i.pdf; done
+(ulimit -n 1024; args=(); for i in {1..35}; do args+=(many/*.pdf); done; "$app" pdf merge "${args[@]}" 2>/dev/null)
+check "merge over 1024 files" '[[ $(pdfinfo "many/1001 (1).pdf" | grep -c "^Pages: *1050$") == 1 ]]'
 go pdf merge doc.pdf
 check "merge needs several" '[[ $rc == 1 ]] && grep -q "Select several" "$HOME/error"'
 go pdf split doc.pdf
