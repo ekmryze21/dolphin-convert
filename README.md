@@ -109,6 +109,14 @@ Installed with `install.sh`, from the `dolphin-convert` folder:
 
 RPM and Arch package files are in `packaging/`.
 
+## Why
+
+I got tired of going through thirty websites every time, looking for one that converts a file for free and without ruining the quality. I know all of this can be done in the terminal, but I like convenience more.
+
+The Linux version came first, and it turned out to be surprisingly easy to make. Unlike the [Windows one](https://github.com/ekmryze21/explorer-convert), which I made for a friend.
+
+Everything is local, fast and in one place. I'll be glad if at least a couple of people find it useful.
+
 ## Thanks
 
 Dutch translation: morxd. Spanish and Catalan: treshhyk.
