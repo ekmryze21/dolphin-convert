@@ -16,15 +16,14 @@ ui_stub() {
   chmod +x "$HOME/.local/share/dolphin-convert/ui.py"
 }
 ui_stub 'cat >"$HOME/progress"'
-stub notify-send 'printf "%s\n" "$@" >"$HOME/notify"; [[ $1 == -A ]] && echo open'
+stub notify-send 'printf "%s\n" "$@" >"$HOME/notify"; [[ " $* " == *" -A "* ]] && sleep 5'
 stub kdialog 'printf "%s\n" "$@" >"$HOME/error"'
-stub dolphin 'echo "$@" >"$HOME/dolphin"'
 
 fails=0
 check() { if eval "$2"; then echo "ok   $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi; }
 codec() { ffprobe -v error -select_streams "$2" -show_entries stream=codec_name -of csv=p=0 "$1" | head -n1; }
 length() { ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" | cut -d. -f1; }
-go() { rm -f "$HOME"/{error,notify,dolphin}; "$app" "$@" >/dev/null 2>"$HOME/stderr"; rc=$?; sleep 0.3; }
+go() { rm -f "$HOME"/{error,notify}; "$app" "$@" >/dev/null 2>"$HOME/stderr"; rc=$?; sleep 0.3; }
 
 ffmpeg -v error -f lavfi -i testsrc=d=4:s=301x201 -f lavfi -i sine=d=4 -c:v libx264 -c:a aac "my.dir/a [1]% & b.mkv"
 v="my.dir/a [1]% & b.mkv"
@@ -40,6 +39,7 @@ sha256sum -- "$v" my.dir/noext -dash.mkv відео.mkv .hidden s.wav ./i* p.avi
 
 base=${v%.mkv}
 for fmt in h264 h265 vp9 av1 gif mp3 copy-mp4 copy-mkv; do go video $fmt "$v"; check "video $fmt" '(( rc == 0 ))'; done
+check "file in notification" 'grep -qxF "variant:x-kde-urls:['\''file://$work/my.dir/a%20%5B1%5D%25%20%26%20b%20%281%29.mkv'\'']" "$HOME/notify"'
 mkdir acts
 printf '1\n00:00:00,000 --> 00:00:02,000\nhello\n' >s.srt
 ffmpeg -v error -i "$v" -i s.srt -map 0 -map 1 -c copy -c:s srt acts/a.mkv
@@ -57,7 +57,7 @@ check "codecs" '[[ $(codec "$base.mp4" v) == h264 && $(codec "$base (1).mp4" v) 
 check "even size" '[[ $(ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0 "$base.mp4") == 302,202* ]]'
 go video mp3 my.dir/noext ./-dash.mkv -dash.mkv відео.mkv .hidden
 check "awkward names" '[[ $rc == 0 && -s my.dir/noext.mp3 && -s ./-dash.mp3 && -s "./-dash (1).mp3" && -s відео.mp3 && -s .hidden.mp3 && ! -e my.mp3 ]]'
-check "open folder" '[[ $(<"$HOME/dolphin") == "--select $work/.hidden.mp3" ]]'
+check "no waiting processes" '! pgrep -f "$work/(bin/notify-send|home/.local/bin/dolphin-convert)" >/dev/null'
 check "notification name" 'grep -qx dolphin-convert "$HOME/notify"'
 check "per-file progress" 'grep -q "^# 5 of 5: .hidden" "$HOME/progress"'
 for fmt in mp3 m4a opus ogg flac wav; do go audio $fmt s.wav; check "audio $fmt" '(( rc == 0 ))'; done

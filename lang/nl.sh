@@ -20,7 +20,6 @@ tr=(
   ["Canceled"]="Geannuleerd"
   ["Done"]="Klaar"
   ["Failed"]="Mislukt"
-  ["Open folder"]="Map openen"
   ["Invalid time"]="Ongeldige tijd"
   ["Invalid size"]="Ongeldige grootte"
   ["Target size works only with H.264, H.265 and VP9"]="Doelgrootte werkt alleen met H.264, H.265 en VP9"

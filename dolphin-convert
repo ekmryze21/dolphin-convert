@@ -474,12 +474,9 @@ echo 100 >&3 2>/dev/null
 exec 3>&-
 
 summary="$(t Done): $done_n $(t of) $total"
-if [[ $last_out ]]; then
-  ( [[ $(timeout 600 notify-send -A "open=$(t "Open folder")" -i dolphin-convert -a dolphin-convert "$title" "$summary") == open ]] &&
-    exec dolphin --select "$last_out" ) >/dev/null 2>&1 &
-else
-  notify-send -i dolphin-convert -a dolphin-convert "$title" "$summary"
-fi
+hint=()  # Plasma shows a preview with a file menu
+[[ $last_out ]] && hint=(-h "variant:x-kde-urls:['$(/usr/bin/python3 -Ic 'import pathlib, sys; print(pathlib.Path(sys.argv[1]).as_uri())' "$last_out")']")
+notify-send -i dolphin-convert -a dolphin-convert "${hint[@]}" "$title" "$summary"
 if (( ${#failed[@]} )); then
   kdialog --icon dolphin-convert --title "$title" --error "$(printf '%s\n' "$(t Failed):" "${failed[@]}")"
   exit 1

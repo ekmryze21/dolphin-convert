@@ -20,7 +20,6 @@ tr=(
   ["Canceled"]="Cancel·lat"
   ["Done"]="Fet"
   ["Failed"]="Han fallat"
-  ["Open folder"]="Obre la carpeta"
   ["Invalid time"]="Temps no vàlid"
   ["Invalid size"]="Mida no vàlida"
   ["Target size works only with H.264, H.265 and VP9"]="La mida objectiu només funciona amb H.264, H.265 i VP9"

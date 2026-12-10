@@ -20,7 +20,6 @@ tr=(
   ["Canceled"]="Annulé"
   ["Done"]="Terminé"
   ["Failed"]="Échec"
-  ["Open folder"]="Ouvrir le dossier"
   ["Invalid time"]="Temps non valide"
   ["Invalid size"]="Taille non valide"
   ["Target size works only with H.264, H.265 and VP9"]="La taille cible ne fonctionne qu’avec H.264, H.265 et VP9"

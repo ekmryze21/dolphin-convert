@@ -20,7 +20,6 @@ tr=(
   ["Canceled"]="Скасовано"
   ["Done"]="Готово"
   ["Failed"]="Не вдалося"
-  ["Open folder"]="Відкрити теку"
   ["Invalid time"]="Неправильний час"
   ["Invalid size"]="Неправильний розмір"
   ["Target size works only with H.264, H.265 and VP9"]="Цільовий розмір працює лише з H.264, H.265 і VP9"
