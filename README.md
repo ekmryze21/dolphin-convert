@@ -2,7 +2,7 @@
 
 # dolphin-convert
 
-Adds a **Convert to…** submenu to the Dolphin context menu for video, audio, images, PDF, office documents and e-books. Results are saved next to the originals, which are never modified or overwritten.
+Adds a **Convert to…** submenu to the Dolphin context menu for video, audio, images, PDF, office documents and e-books. Results are saved next to the originals, which are never modified or overwritten, unless you choose to move them to the trash.
 
 No uploads, no ads, no file limits: files are converted on your own computer.
 
@@ -39,7 +39,7 @@ Restart Dolphin for the menu to show up.
 
 | Files | Convert to | Also |
 | --- | --- | --- |
-| Video | MP4 (H.264, H.265, AV1), WebM (VP9), GIF, MP3, MP4 and MKV without re-encoding | rotate, remove sound, extract the first subtitle track |
+| Video | MP4 (H.264, H.265, AV1), WebM (VP9), GIF, MP3, MP4 and MKV without re-encoding, MP4 up to 20 MB for Discord | remove sound, join audio tracks without re-encoding the picture |
 | Audio | MP3, M4A, Opus, OGG, FLAC, WAV | |
 | Images | JPG, PNG, WebP, AVIF, JXL, TIFF, GIF, BMP, ICO, PDF | one PDF from all images; HEIC and camera RAW as a source |
 | PDF | PNG and JPG (a folder if there are several pages), TXT | merge, split, compress, recognize text |
@@ -51,12 +51,13 @@ Restart Dolphin for the menu to show up.
 Common conversions are one click away. **More options…** for video, audio and images adds, where it applies:
 
 - quality and maximum height
-- trimming
-- a target file size
+- trimming with a slider, also in the same format without re-encoding
+- a target file size in MB or GB
 - metadata removal
 - GPU encoding
+- moving the originals to the trash
 
-Format, quality, height, metadata and GPU choices are remembered.
+Format, quality, height, size, metadata and GPU choices are remembered. **Convert as last time** in the context menu repeats them in one click, trash included, but not the trim.
 
 Available in English, Ukrainian, German, Spanish, French, Polish, Dutch and Catalan, following the system language.
 
@@ -69,7 +70,7 @@ KDE Plasma 6 with Dolphin. The package or the installer takes care of most of th
 
 - `ffmpeg` with libx264, libx265, libsvtav1, libaom, libvpx-vp9, libopus, libvorbis and libmp3lame
 - Python 3 with PyGObject and libadwaita 1.6 or newer (`python3-gobject`, `libadwaita`) for the windows
-- `kdialog`, `notify-send`
+- `kdialog`, `notify-send`, `gio` (moves originals to the trash)
 - ImageMagick 7 (`magick`) for images, Poppler (`pdftoppm`, `pdftotext`, `pdfunite`) for PDF
 
 Optional:
@@ -86,6 +87,7 @@ Stock Fedora ships a reduced ffmpeg. The installer offers to enable [RPM Fusion]
 
 ## Notes
 
+- Several audio tracks, like game sound and mic from OBS, are mixed into one, because most players only play the first. MP4 and MKV without re-encoding leave them as they are; elsewhere turn off **Join audio tracks** in **More options…** to keep them apart.
 - Trimming without re-encoding cuts at the nearest keyframe.
 - GPU encoding (NVENC or VAAPI) applies to H.264 and H.265 and falls back to the CPU. A target size always uses the CPU.
 - Animated images are converted as their first frame.

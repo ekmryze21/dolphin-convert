@@ -8,7 +8,7 @@ Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
 BuildArch:      noarch
 
 Requires:       dolphin kdialog libnotify ImageMagick poppler-utils
-Requires:       /usr/bin/ffmpeg /usr/bin/ffprobe
+Requires:       /usr/bin/ffmpeg /usr/bin/ffprobe /usr/bin/gio
 Requires:       python3-gobject libadwaita
 Recommends:     ghostscript libheif-tools libheif-freeworld
 Suggests:       libreoffice ocrmypdf calibre

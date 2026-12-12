@@ -5,7 +5,7 @@ pkgdesc="Convert files from the Dolphin context menu"
 arch=(any)
 url="https://github.com/ekmryze21/dolphin-convert"
 license=(MIT)
-depends=(dolphin kdialog libnotify ffmpeg imagemagick poppler python-gobject libadwaita)
+depends=(dolphin kdialog libnotify glib2 ffmpeg imagemagick poppler python-gobject libadwaita)
 optdepends=('libreoffice-fresh: office documents' 'ghostscript: PDF compression' 'ocrmypdf: text recognition'
   'calibre: e-books' 'libheif: HEIC photos')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")

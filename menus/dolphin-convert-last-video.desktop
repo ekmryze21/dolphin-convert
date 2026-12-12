@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Service
+MimeType=video/*;
+Actions=last;
+X-KDE-Priority=TopLevel
+
+[Desktop Action last]
+Name=Convert as last time
+Name[uk]=Конвертувати як минулого разу
+Name[de]=Wie beim letzten Mal umwandeln
+Name[es]=Convertir como la última vez
+Name[fr]=Convertir comme la dernière fois
+Name[pl]=Konwertuj jak ostatnio
+Name[nl]=Converteren zoals de vorige keer
+Name[ca]=Converteix com l’última vegada
+Icon=dolphin-convert-outline
+Exec=dolphin-convert video last %F

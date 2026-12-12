@@ -43,12 +43,32 @@ check "file in notification" 'grep -qxF "variant:x-kde-urls:['\''file://$work/my
 mkdir acts
 printf '1\n00:00:00,000 --> 00:00:02,000\nhello\n' >s.srt
 ffmpeg -v error -i "$v" -i s.srt -map 0 -map 1 -c copy -c:s srt acts/a.mkv
-for fmt in mute rotate-left rotate-right srt; do go video $fmt acts/a.mkv; check "video $fmt" '(( rc == 0 ))'; done
+go video mute acts/a.mkv; check "video mute" '(( rc == 0 ))'
 check "mute" '[[ -z $(codec "acts/a (1).mkv" a) && $(codec "acts/a (1).mkv" v) == h264 ]]'
-check "rotate" '[[ $(ffprobe -v error -select_streams v -show_entries stream=width,height -of csv=p=0 acts/a.mp4) == 202,302* ]]'
-check "subtitles" 'grep -q hello acts/a.srt'
-go video srt "$v"
-check "no subtitles" '[[ $rc == 1 ]] && grep -q "No subtitles" "$HOME/error"'
+mkdir mix
+ffmpeg -v error -f lavfi -i testsrc=d=2 -f lavfi -i anullsrc=d=2 -f lavfi -i sine=d=2 -map 0 -map 1 -map 2 -c:v libx264 -c:a aac mix/m.mkv
+loud() { ffmpeg -i "$1" -af volumedetect -f null - 2>&1 | sed -n 's/.*mean_volume: -\([0-9]*\).*/\1/p'; }
+for fmt in h264 mp3; do go video $fmt mix/m.mkv; done
+check "joins audio tracks" '[[ $(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 mix/m.mp4 | wc -l) == 1 ]] && (( $(loud mix/m.mp4) < 40 && $(loud mix/m.mp3) < 40 ))'
+cp mix/m.mkv mix/k.mkv
+ANSWER='MP4 (H.264)|High|Original||||FALSE|FALSE|' go video ask mix/k.mkv
+check "keeps audio tracks" '[[ $rc == 0 && $(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 mix/k.mp4 | wc -l) == 2 ]]'
+ANSWER='MP3 (audio only)|High|Original||||FALSE|FALSE|' go video ask mix/k.mkv
+check "one track in MP3" '[[ $rc == 0 && -s mix/k.mp3 ]]'
+go video last mix/k.mkv
+check "repeats keeping tracks" '[[ $(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 "mix/k (1).mp3" | wc -l) == 1 ]] && grep -q "|FALSE$" "$HOME/.config/dolphin-convert/video"'
+go video join mix/k.mkv
+check "join only" '[[ $rc == 0 && $(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 "mix/k (1).mkv" | wc -l) == 1 && $(codec "mix/k (1).mkv" v) == h264 ]] && (( $(loud "mix/k (1).mkv") < 40 ))'
+go video join "$v"
+check "join needs tracks" '[[ $rc == 1 ]] && grep -q "Only one audio track" "$HOME/error"'
+ANSWER='Same as source|High|Original||||FALSE|TRUE|TRUE|' go video ask mix/m.mkv
+check "same format" '[[ $rc == 0 && $(codec "mix/m (1).mkv" v) == h264 && $(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 "mix/m (1).mkv" | wc -l) == 1 ]]'
+ANSWER='Same as source|High|0:01|0:02|FALSE|FALSE|' go audio ask s.wav
+check "same format audio" '[[ $rc == 0 && $(length "s (1).wav") == 1 ]]'
+ffmpeg -v error -f lavfi -i sine=d=2 -f lavfi -i sine=f=880:d=2 -map 0 -map 1 -c:a flac two.mka
+ANSWER='Same as source|High|||FALSE|FALSE|' go audio ask two.mka
+check "same format keeps music tracks" '[[ $rc == 0 && $(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 "two (1).mka" | wc -l) == 2 ]]'
+rm -rf "$HOME/.config"
 stub ffmpeg 'echo " V..... mpeg4 "'
 go video h264 "$v"; rm bin/ffmpeg
 check "missing encoder" '[[ $rc == 1 ]] && grep -q libx264 "$HOME/error"'
@@ -80,8 +100,21 @@ magick -size 9x9 xc:red -set comment secret m.jpg
 ANSWER='JPG|High|Original|TRUE|' go image ask m.jpg
 check "strip image" '[[ $rc == 0 ]] && grep -q secret m.jpg && ! grep -q secret "m (1).jpg"'
 ffmpeg -v error -i "$v" -metadata title=secret -metadata:s:v creation_time=2020-01-02T03:04:05Z m.mp4
-ANSWER='MP4 (H.264)|High|Original||||FALSE|TRUE|' go video ask m.mp4
+ANSWER='MP4 (H.264)|High|Original||||FALSE|TRUE|TRUE|' go video ask m.mp4
 check "strip video" '[[ $rc == 0 ]] && ! ffprobe -v error -show_format -show_streams "m (1).mp4" | grep -E "secret|2020-01"'
+stub gio 'printf "%s\n" "$@" >"$HOME/gio"'
+ANSWER='JPG|High|Original|FALSE|TRUE|' go image ask m.jpg
+check "trash original" '[[ $rc == 0 && $(<"$HOME/gio") == $'\''trash\n--\n'\''"$work/m.jpg" ]]'
+rm "$HOME/gio"; echo broken >bad.png
+ANSWER='JPG|High|Original|FALSE|TRUE|' go image ask bad.png
+check "keeps original on failure" '[[ $rc == 1 && ! -e $HOME/gio ]]'
+ANSWER='PNG|Small file|Original|TRUE|TRUE|' go image ask bad.png
+rm -f "$HOME/form"; magick -size 9x9 xc:red -set comment secret r.jpg
+go image last r.jpg
+check "same as last time" '[[ $rc == 0 && ! -e $HOME/form && -s r.png && $(<"$HOME/gio") == *"$work/r.jpg" ]] && ! grep -q secret r.png'
+rm -rf "$HOME/.config"; go image last r.jpg
+check "asks when nothing to repeat" '[[ $rc == 0 && -s $HOME/form && ! -e "r (1).png" ]]'
+rm bin/gio
 rm -rf "$HOME/.config"
 check "image types" '[[ $(file -b --mime-type "i [x]%d.jpg") == image/jpeg && $(file -b --mime-type p.webp) == image/webp ]]'
 for fmt in png jpg txt; do go pdf $fmt doc.pdf; check "pdf $fmt" '(( rc == 0 ))'; done
@@ -124,6 +157,11 @@ check "trim" '[[ $rc == 0 && $(length ./-dash.mp4) == 2 ]]'
 ANSWER='GIF|Small file|480||||FALSE|' go video ask -dash.mkv
 ANSWER='GIF|Small file|480||||FALSE|' go video ask -dash.mkv
 check "remembers choice" 'grep -qx "MP4 (H.264)!MP4 (H.265)!MP4 (AV1)!WebM (VP9)!^GIF!.*" "$HOME/form" && grep -qx "Original!1080!720!^480" "$HOME/form"'
+check "trim slider for one file" 'grep -qx TRIM "$HOME/form" && grep -qx "4.0[0-9]*!Start!End" "$HOME/form" && grep -qx "!MB!GB" "$HOME/form"'
+ANSWER= go video ask -dash.mkv s.wav
+check "slider spans the shortest file" 'grep -qx "3.0[0-9]*!Start!End" "$HOME/form"'
+echo x >nolen.mkv; ANSWER= go video ask -dash.mkv nolen.mkv
+check "time boxes for unknown length" '! grep -qx TRIM "$HOME/form" && grep -q "(0:15)" "$HOME/form"'
 for a in '1:99x||' '5|2|' '99||' '||0' '||abc'; do
   IFS='|' read -r s e z <<<"$a"
   ANSWER="MP4 (H.264)|High|Original|$s|$e|$z|FALSE|" go video ask відео.mkv
@@ -137,9 +175,10 @@ for fmt in 'MP4 (H.264)' 'MP4 (H.265)' 'WebM (VP9)'; do
   out=$(ls -t big*.mp4 big*.webm 2>/dev/null | head -n1)
   check "2 MB $fmt: $(stat -c %s "$out")" '(( rc == 0 && $(stat -c %s "$out") <= 2000000 ))'
 done
-go video 10mb big.mkv
+go video 20mb big.mkv
+go video 20mb mix/m.mkv; check "joins tracks under size" '(( rc == 0 && $(loud "mix/m (1).mp4") < 40 ))'
 out=$(ls -t big*.mp4 | head -n1)
-check "10 MB" '(( rc == 0 && $(stat -c %s "$out") <= 10000000 && $(stat -c %s "$out") > 5000000 ))'
+check "20 MB" '(( rc == 0 && $(stat -c %s "$out") <= 20000000 && $(stat -c %s "$out") > 10000000 ))'
 ANSWER='MP4 (H.265)|Normal|Original||||TRUE|' go video ask big.mkv відео.mkv
 check "GPU or fallback" '[[ $rc == 0 && $(codec відео.mp4 v) == hevc ]]'
 ANSWER='MP4 (H.264)|Мала|Оригінал|' LANGUAGE=uk go image jpg p.avif

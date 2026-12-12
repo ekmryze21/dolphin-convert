@@ -28,7 +28,7 @@ prefix=~/.local
 menu=$prefix/share/kio/servicemenus
 if [[ $1 == --uninstall ]]; then
   rm -f ~/.local/bin/dolphin-convert ~/.local/share/applications/dolphin-convert.desktop
-  rm -f "$menu"/dolphin-convert-{video,audio,image,pdf,office,spreadsheet,presentation,ebook}.desktop
+  rm -f "$menu"/dolphin-convert-{video,audio,image,last-video,last-audio,last-image,pdf,office,spreadsheet,presentation,ebook}.desktop
   rm -f ~/.local/share/icons/hicolor/{scalable,16x16,22x22}/apps/dolphin-convert{,-outline}.svg
   rm -rf ~/.local/share/dolphin-convert ~/.config/dolphin-convert
   kbuildsycoca6
@@ -50,6 +50,7 @@ package() {
     ffmpeg|ffprobe) row=(ffmpeg ffmpeg ffmpeg ffmpeg) ;;
     kdialog) row=(kdialog kdialog kdialog kdialog) ;;
     notify-send) row=(libnotify libnotify libnotify-bin libnotify-tools) ;;
+    gio) row=(glib2 glib2 libglib2.0-bin glib2-tools) ;;
     magick) row=(ImageMagick imagemagick imagemagick ImageMagick) ;;
     pdf*) row=(poppler-utils poppler poppler-utils poppler-tools) ;;
     windows) row=("python3-gobject libadwaita" "python-gobject libadwaita" "python3-gi gir1.2-adw-1" "python3-gobject typelib-1_0-Adw-1") ;;
@@ -106,7 +107,7 @@ else
 fi
 
 missing=() packages=()
-for c in ffmpeg ffprobe kdialog notify-send magick pdftoppm pdftotext pdfunite pdfseparate; do
+for c in ffmpeg ffprobe kdialog notify-send gio magick pdftoppm pdftotext pdfunite pdfseparate; do
   has "$c" || missing+=("$c")
 done
 /usr/bin/python3 -c 'import gi; gi.require_version("Adw", "1")' 2>/dev/null || missing+=(windows)

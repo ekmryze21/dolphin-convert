@@ -25,16 +25,16 @@ shift 2
 
 declare -A label=(
   [h264]="MP4 (H.264)" [h265]="MP4 (H.265)" [vp9]="WebM (VP9)" [av1]="MP4 (AV1)" [gif]=GIF
-  [copy-mp4]="MP4 ($(t "no re-encoding"))" [copy-mkv]="MKV ($(t "no re-encoding"))"
+  [copy-mp4]="MP4 ($(t "no re-encoding"))" [copy-mkv]="MKV ($(t "no re-encoding"))" [copy]="$(t "Same as source")"
   [mp3]=MP3 [m4a]="M4A (AAC)" [opus]=Opus [ogg]="OGG (Vorbis)" [flac]=FLAC [wav]=WAV
   [jpg]=JPG [png]=PNG [webp]=WebP [avif]=AVIF [jxl]=JXL [tiff]=TIFF [bmp]=BMP [ico]=ICO
   [epub]=EPUB [mobi]=MOBI [azw3]=AZW3 [pdf]=PDF [pdf-one]="PDF ($(t "one file"))" [txt]=TXT
 )
 actions=()  # menu-only, not offered in the form
 case $kind in
-  video) formats=(h264 h265 av1 vp9 gif mp3 copy-mp4 copy-mkv); label[mp3]="MP3 ($(t "audio only"))"
-    actions=(mute rotate-left rotate-right srt) ;;
-  audio) formats=(mp3 m4a opus ogg flac wav) ;;
+  video) formats=(h264 h265 av1 vp9 gif mp3 copy-mp4 copy-mkv copy); label[mp3]="MP3 ($(t "audio only"))"
+    actions=(mute join) ;;
+  audio) formats=(mp3 m4a opus ogg flac wav copy) ;;
   image) formats=(jpg png webp avif jxl tiff gif bmp ico pdf pdf-one) ;;
   pdf) formats=(png jpg txt); actions=(merge split compress ocr) ;;
   office) formats=(pdf docx odt xlsx ods csv pptx odp) ;;
@@ -42,7 +42,7 @@ case $kind in
   *) usage ;;
 esac
 
-q=1 height=0 gpu=FALSE strip=FALSE start= end= size=
+q=1 height=0 gpu=FALSE strip=FALSE trash=FALSE join=TRUE start= end= size=
 qualities=("$(t High)" "$(t Normal)" "$(t "Small file")")
 original=$(t Original)
 
@@ -57,30 +57,61 @@ combo() {
   printf '%s' "${out:1}"
 }
 
+# Last choices from "More options…": format|quality|height|gpu|strip|size|trash|join
+config=${XDG_CONFIG_HOME:-$HOME/.config}/dolphin-convert
+
+# only FORMAT...: suffix for a field type, greys the field out for other formats
+only() {
+  local i out=
+  for i; do out+="!${label[$i]}"; done
+  printf '@%s' "${out:1}"
+}
+
 ask() {
-  local config=${XDG_CONFIG_HOME:-$HOME/.config}/dolphin-convert
-  local f_fmt f_q f_h f_gpu f_strip f_start f_end f_size answer i labels=() fields=()
-  local saved_fmt saved_q saved_h saved_gpu saved_strip
-  [[ -r $config/$kind ]] && IFS='|' read -r saved_fmt saved_q saved_h saved_gpu saved_strip <"$config/$kind"
+  local f_fmt f_q f_h f_gpu f_join f_strip f_trash f_start f_end f_size answer i labels=() fields=()
+  local saved_fmt saved_q saved_h saved_gpu saved_strip saved_size saved_join
+  [[ -r $config/$kind ]] && IFS='|' read -r saved_fmt saved_q saved_h saved_gpu saved_strip saved_size _ saved_join _ <"$config/$kind"
   [[ $saved_q == [012] ]] || saved_q=1
   [[ $saved_h == @(1080|720|480) ]] || saved_h=$original
   [[ $saved_gpu == TRUE ]] || saved_gpu=FALSE
+  [[ $saved_join == FALSE ]] || saved_join=TRUE
   [[ $saved_strip == TRUE ]] || saved_strip=FALSE
   for i in "${formats[@]}"; do labels+=("${label[$i]}"); done
+  local q_only= h_only=
+  case $kind in
+    video) q_only=$(only h264 h265 av1 vp9 gif mp3) h_only=$(only h264 h265 av1 vp9 gif) ;;
+    audio) q_only=$(only mp3 m4a opus ogg) ;;
+    image) q_only=$(only jpg webp avif jxl pdf pdf-one) ;;
+  esac
 
   fields+=("$(t Format)" CB "$(combo "${label[${saved_fmt:-${formats[0]}}]}" "${labels[@]}")")
-  [[ $kind == pdf ]] || fields+=("$(t Quality)" CB "$(combo "${qualities[saved_q]}" "${qualities[@]}")")
-  [[ $kind == @(video|image) ]] && fields+=("$(t "Max height")" CB "$(combo "$saved_h" "$original" 1080 720 480)")
-  [[ $kind == @(video|audio) ]] && fields+=("$(t Start) (0:15)" TEXT "" "$(t End) (1:30)" TEXT "")
-  [[ $kind == video ]] && fields+=("$(t "Target size, MB")" TEXT "" "$(t "Use GPU")" CHK "$saved_gpu")
-  [[ $kind == @(video|audio|image) ]] && fields+=("$(t "Remove metadata")" CHK "$saved_strip")
+  [[ $kind == pdf ]] || fields+=("$(t Quality)" "CB$q_only" "$(combo "${qualities[saved_q]}" "${qualities[@]}")")
+  [[ $kind == @(video|image) ]] && fields+=("$(t "Max height")" "CB$h_only" "$(combo "$saved_h" "$original" 1080 720 480)")
+  # The slider needs every length; probing hundreds of files would keep the window waiting
+  local length= file d
+  if [[ $kind == @(video|audio) ]] && (( $# <= 50 )); then
+    for file; do
+      d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 -i "$file" 2>/dev/null)
+      [[ $d =~ ^[0-9]+(\.[0-9]+)?$ ]] || { length=; break; }
+      [[ $length ]] && (( ${d%.*} >= ${length%.*} )) || length=$d
+    done
+  fi
+  if [[ $length ]] && (( ${length%.*} > 0 )); then
+    fields+=("$(t Trim)" TRIM "$length!$(t Start)!$(t End)")
+  elif [[ $kind == @(video|audio) ]]; then
+    fields+=("$(t Start) (0:15)" TEXT "" "$(t End) (1:30)" TEXT "")
+  fi
+  [[ $kind == video ]] && fields+=("$(t "Target size")" "SIZE$(only h264 h265 vp9)" "$saved_size!$(t MB)!$(t GB)"
+    "$(t "Use GPU")" "CHK$(only h264 h265)" "$saved_gpu" "$(t "Join audio tracks")" "CHK$(only h264 h265 av1 vp9 mp3 copy)" "$saved_join")
+  # Trash is always off here, only "Convert as last time" repeats it
+  [[ $kind == @(video|audio|image) ]] && fields+=("$(t "Remove metadata")" CHK "$saved_strip" "$(t "Move originals to trash")" CHK FALSE)
 
   answer=$("$ui_app" form "$title" "$subtitle" "$title" "${fields[@]}") || no_ui
   [[ $answer ]] || exit 0
   case $kind in
-    video) IFS='|' read -r f_fmt f_q f_h f_start f_end f_size f_gpu f_strip _ <<<"$answer" ;;
-    audio) IFS='|' read -r f_fmt f_q f_start f_end f_strip _ <<<"$answer" ;;
-    image) IFS='|' read -r f_fmt f_q f_h f_strip _ <<<"$answer" ;;
+    video) IFS='|' read -r f_fmt f_q f_h f_start f_end f_size f_gpu f_join f_strip f_trash _ <<<"$answer" ;;
+    audio) IFS='|' read -r f_fmt f_q f_start f_end f_strip f_trash _ <<<"$answer" ;;
+    image) IFS='|' read -r f_fmt f_q f_h f_strip f_trash _ <<<"$answer" ;;
     pdf) IFS='|' read -r f_fmt _ <<<"$answer" ;;
   esac
 
@@ -88,9 +119,11 @@ ask() {
   for i in 0 1 2; do [[ ${qualities[i]} == "$f_q" ]] && q=$i; done
   [[ $f_h =~ ^[0-9]+$ ]] && height=$f_h
   [[ $f_gpu == TRUE ]] && gpu=TRUE
+  [[ $f_join == FALSE ]] && join=FALSE
   [[ $f_strip == TRUE ]] && strip=TRUE
+  [[ $f_trash == TRUE ]] && trash=TRUE
   start=$f_start end=$f_end size=$f_size
-  mkdir -p "$config" && printf '%s\n' "$format|$q|$height|$gpu|$strip" >"$config/$kind"
+  mkdir -p "$config" && printf '%s\n' "$format|$q|$height|$gpu|$strip|$size|$trash|$join" >"$config/$kind"
 }
 
 # Print [[H:]M:]S[.frac] as microseconds
@@ -105,10 +138,16 @@ to_us() {
 subtitle=${1##*/}
 subtitle=${subtitle//$'\n'/_}
 (( $# > 1 )) && subtitle="$(t "Selected files"): $#"
+[[ $format == last && ! -s $config/$kind ]] && format=ask  # nothing to repeat yet
 if [[ $format == ask ]]; then
   ask "$@"
-elif [[ $format == 10mb && $kind == video ]]; then
-  format=h264 height=720 size=10
+elif [[ $format == last ]]; then
+  # Not the trim: it was for that one file
+  IFS='|' read -r format q height gpu strip size trash join _ <"$config/$kind"
+  [[ $q == [012] ]] || q=1
+  [[ $height =~ ^[0-9]+$ ]] || height=0
+elif [[ $format == 20mb && $kind == video ]]; then
+  format=h264 height=720 size=20  # Discord's free upload limit
 fi
 [[ " ${formats[*]} ${actions[*]} " == *" $format "* ]] || usage
 
@@ -127,10 +166,11 @@ case $kind in
   office) need soffice ;;
   ebook) need ebook-convert ;;
 esac
+[[ $trash == TRUE ]] && need gio
 
 # Some distributions ship ffmpeg without the patented encoders
 declare -A encoder=([h264]=libx264 [h265]=libx265 [av1]=libsvtav1 [vp9]=libvpx-vp9 [mp3]=libmp3lame [opus]=libopus
-  [ogg]=libvorbis [avif]=libaom-av1 [rotate-left]=libx264 [rotate-right]=libx264)
+  [ogg]=libvorbis [avif]=libaom-av1)
 if [[ $kind == @(video|audio|image) && ${encoder[$format]} ]]; then
   [[ $(ffmpeg -hide_banner -encoders 2>/dev/null) == *" ${encoder[$format]} "* ]] || die "ffmpeg was built without an encoder" "${encoder[$format]}"
 fi
@@ -147,7 +187,7 @@ if [[ $size ]]; then
 fi
 
 case $format in
-  h264|h265|av1|copy-mp4|rotate-*) ext=mp4 ;;
+  h264|h265|av1|copy-mp4) ext=mp4 ;;
   vp9) ext=webm ;;
   copy-mkv) ext=mkv ;;
   pdf-one|merge|split|compress|ocr) ext=pdf ;;
@@ -167,7 +207,7 @@ trap 'exit 1' INT TERM
 exec 3> >("$ui_app" progress "$(t Converting)" "$subtitle" "$(t Cancel)" >/dev/null 2>&1 || : >"$tmp/no_ui")
 ui=$!
 
-total=$# index=0 done_n=0 failed=()
+total=$# index=0 done_n=0 failed=() converted=()
 pass_base=0 pass_span=100 clip_us=0 last_shown=
 
 show_progress() {
@@ -246,7 +286,7 @@ fit_size() {
       if (( p == 1 )); then
         ffmpeg_run "${input[@]}" "${codec_args[@]}" -an -f null /dev/null || return 1
       else
-        ffmpeg_run "${input[@]}" "${codec_args[@]}" "$part" || return 1
+        ffmpeg_run "${input[@]}" "${mix[@]}" "${codec_args[@]}" "$part" || return 1
       fi
     done
     actual=$(stat -c %s -- "$part")
@@ -279,6 +319,17 @@ convert_media() {
 
   vf="pad=ceil(iw/2)*2:ceil(ih/2)*2"  # H.264/H.265 reject odd sizes
   (( height > 0 )) && vf="scale=-2:min($height\\,ih),$vf"
+  # Players and Discord play only the first audio track, so OBS recordings lose the mic
+  mix=() tracks=
+  if [[ $format != @(gif|mute|copy-*) ]]; then
+    tracks=$(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 -i "$f" | wc -l)
+    [[ $format == join ]] && join=TRUE
+    if (( tracks > 1 )) && [[ $join != FALSE ]]; then
+      mix=(-filter_complex "$(printf '[0:a:%d]' $(seq 0 $((tracks - 1))))amix=inputs=$tracks:normalize=0[a]" -map "0:V:0?" -map "[a]")
+    elif (( tracks > 1 )) && [[ $ext == @(mp4|webm) ]]; then
+      mix=(-map "0:V:0?" -map 0:a)  # ffmpeg would keep only the first one
+    fi
+  fi
   [[ $size ]] && { fit_size; return; }
 
   case $format in
@@ -292,12 +343,14 @@ convert_media() {
       args=(-vf "$vf" -c:v libvpx-vp9 -crf "${crf[q]}" -b:v 0 -row-mt 1 -cpu-used 4 -pix_fmt yuv420p -c:a libopus) ;;
     gif) fps=(20 15 10)
       args=(-vf "$vf,fps=${fps[q]},split[a][b];[a]palettegen[p];[b][p]paletteuse") ;;
-    rotate-left) args=(-vf "transpose=cclock,$vf" -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -movflags +faststart) ;;
-    rotate-right) args=(-vf "transpose=clock,$vf" -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac -movflags +faststart) ;;
     mute) args=(-map 0:V -map "0:s?" -c copy) ;;
-    srt) # first track only
-      [[ $(ffprobe -v error -select_streams s -show_entries stream=index -of csv=p=0 -i "$f") ]] || { err="No subtitles"; return 1; }
-      args=(-map 0:s:0 -c:s srt) ;;
+    join|copy) # the picture is copied, only mixed sound gets encoded
+      if [[ $kind == audio ]]; then mix=() args=(-map 0 -c copy)  # tracks in a music file aren't game + mic
+      elif [[ ${mix[0]} == -filter_complex ]]; then
+        args=(-map "0:s?" -c copy -c:a "$([[ $ext == webm ]] && echo libopus || echo aac)" -b:a 192k)
+      elif [[ $format == join ]]; then err="Only one audio track"; return 1
+      else mix=() args=(-map "0:V?" -map "0:a?" -map "0:s?" -c copy)
+      fi ;;
     copy-mp4) args=(-map 0:V -map "0:a?" -c copy -movflags +faststart) ;;
     copy-mkv) args=(-map 0:V -map "0:a?" -map "0:s?" -map "0:t?" -c copy) ;;
     mp3) rate=(256k 192k 128k); args=(-vn -c:a libmp3lame -b:a "${rate[q]}") ;;
@@ -312,12 +365,12 @@ convert_media() {
   local tail=(-c:a aac -movflags +faststart)
   [[ $format == h265 ]] && tail+=(-tag:v hvc1)
   case $hw in
-    nvenc) ffmpeg_run "${input[@]}" -vf "$vf" -c:v "${codec}_nvenc" -preset p5 -rc vbr -cq "${cq[q]}" -b:v 0 \
+    nvenc) ffmpeg_run "${input[@]}" "${mix[@]}" -vf "$vf" -c:v "${codec}_nvenc" -preset p5 -rc vbr -cq "${cq[q]}" -b:v 0 \
       -pix_fmt yuv420p "${tail[@]}" "$part" && return ;;
-    vaapi) ffmpeg_run -vaapi_device "$node" "${input[@]}" -vf "$vf,format=nv12,hwupload" -c:v "${codec}_vaapi" \
+    vaapi) ffmpeg_run -vaapi_device "$node" "${input[@]}" "${mix[@]}" -vf "$vf,format=nv12,hwupload" -c:v "${codec}_vaapi" \
       -qp "${cq[q]}" "${tail[@]}" "$part" && return ;;
   esac
-  ffmpeg_run "${input[@]}" "${args[@]}" "$part"
+  ffmpeg_run "${input[@]}" "${mix[@]}" "${args[@]}" "$part"
 }
 
 # The source is linked under a plain name: magick parses [], : and % in paths
@@ -431,9 +484,13 @@ for f in "$@"; do
   stem=${name%.*}
   base=${f%/*}/${stem:-$name}
   [[ $merge && $index == 0 ]] && merge_base=$base
-  if [[ $format == mute ]]; then
+  if [[ $format == @(mute|join|copy) ]]; then  # keep the source container
     ext=${name##*.} ext=${ext,,}
-    [[ $name == *.* && $ext == @(mp4|mov|mkv|webm) ]] || ext=mkv
+    if [[ $kind == audio ]]; then
+      [[ $name == *.* && $ext == @(mp3|m4a|aac|flac|ogg|opus|wav|mka) ]] || ext=mka
+    else
+      [[ $name == *.* && $ext == @(mp4|mov|mkv|webm) ]] || ext=mkv
+    fi
   fi
   suffix=.$ext
   [[ $pages ]] && suffix=
@@ -447,9 +504,9 @@ for f in "$@"; do
   esac
   rc=$?
   if [[ $merge ]] && (( rc == 0 )) && mv -- "$part" "$tmp/$(printf %06d "$index").pdf"; then
-    done_n=$((done_n + 1))
+    done_n=$((done_n + 1)) converted+=("$f")
   elif [[ ! $merge ]] && (( rc == 0 )) && save_result; then
-    done_n=$((done_n + 1))
+    done_n=$((done_n + 1)) converted+=("$f")
   else
     rm -rf "$part"
     failed+=("$name: $([[ $err ]] && t "$err" || tail -n1 "$tmp/log")")
@@ -458,17 +515,21 @@ for f in "$@"; do
   index=$((index + 1))
 done
 if [[ $merge ]] && (( ${#failed[@]} )); then
-  done_n=0  # no PDF with silently missing pages
+  done_n=0 converted=()  # no PDF with silently missing pages
 elif [[ $merge ]]; then
   index=$((total - 1)) base=$merge_base
   pick_out .pdf
   part="${out%/*}/.dolphin-convert-$$.pdf"
   if ! { unite && save_result; }; then
     rm -f "$part"
-    done_n=0
+    done_n=0 converted=()
     failed+=("${out##*/}: $(tail -n1 "$tmp/log")")
   fi
   part=
+fi
+# Trash rather than delete, in case the result is bad
+if [[ $trash == TRUE ]] && (( ${#converted[@]} )) && ! gio trash -- "${converted[@]}" 2>"$tmp/log"; then
+  failed+=("$(t "Could not move to trash"): $(tail -n1 "$tmp/log")")
 fi
 echo 100 >&3 2>/dev/null
 exec 3>&-
