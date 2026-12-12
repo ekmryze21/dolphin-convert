@@ -6,6 +6,8 @@ Adds a **Convert to…** submenu to the Dolphin context menu for video, audio, i
 
 No uploads, no ads, no file limits: files are converted on your own computer.
 
+On Windows? See [explorer-convert](https://github.com/ekmryze21/explorer-convert).
+
 ![Context menu and options window for a video](screenshot.png)
 
 ## Install
@@ -111,7 +113,7 @@ RPM and Arch package files are in `packaging/`.
 
 ## Why
 
-I got tired of going through thirty websites every time, looking for one that converts a file for free and without ruining the quality. I know all of this can be done in the terminal, but I like convenience more.
+I got tired of going through thirty websites every time, looking for one that converts a file for free and without ruining the quality.
 
 The Linux version came first, and it turned out to be surprisingly easy to make. Unlike the [Windows one](https://github.com/ekmryze21/explorer-convert), which I made for a friend.
 
