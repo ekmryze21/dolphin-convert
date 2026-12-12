@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0
+
+- Video: audio tracks are mixed into one, so OBS recordings keep the mic (can be turned off)
+- Video: join audio tracks without re-encoding the picture
+- Video: MP4 up to 20 MB, the free Discord limit, instead of 10 MB
+- Convert as last time, right in the context menu
+- Video and audio: "Same as source", to trim or strip metadata without re-encoding
+- Trimming with a slider
+- Target size in MB or GB
+- Option to move the originals to the trash
+- Options that do not apply to the chosen format are greyed out
+- Removed rotating and subtitle extraction
+
 ## 1.0.0
 
 - New windows built on libadwaita, with the logo and light and dark themes

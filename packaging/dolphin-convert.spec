@@ -1,5 +1,5 @@
 Name:           dolphin-convert
-Version:        1.0.0
+Version:        1.1.0
 Release:        1%{?dist}
 Summary:        Convert files from the Dolphin context menu
 License:        MIT
