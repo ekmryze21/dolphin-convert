@@ -68,6 +68,19 @@ check "same format audio" '[[ $rc == 0 && $(length "s (1).wav") == 1 ]]'
 ffmpeg -v error -f lavfi -i sine=d=2 -f lavfi -i sine=f=880:d=2 -map 0 -map 1 -c:a flac two.mka
 ANSWER='Same as source|High|||FALSE|FALSE|' go audio ask two.mka
 check "same format keeps music tracks" '[[ $rc == 0 && $(ffprobe -v error -select_streams a -show_entries stream=index -of csv=p=0 "two (1).mka" | wc -l) == 2 ]]'
+# Equal tones add up: three tracks are 11 dB below full scale, with "All" it would be 9
+for e in mkv mp4; do
+  ffmpeg -v error -f lavfi -i testsrc=d=2 -f lavfi -i sine=d=2 -map 0 -map 1 -map 1 -map 1 -map 1 -c:v libx264 -c:a aac \
+    -metadata:s:a:0 title=All -metadata:s:a:1 title=Game -metadata:s:a:2 title=Discord -metadata:s:a:3 title=Mic mix/gsr-$e.$e
+  for fmt in vp9 mp3 join 20mb; do
+    go video $fmt mix/gsr-$e.$e
+    case $fmt in vp9) out=mix/gsr-$e.webm ;; mp3) out=mix/gsr-$e.mp3 ;; join) out="mix/gsr-$e (1).$e" ;; *) out=$(ls -t mix/gsr-$e*.mp4 | head -n1) ;; esac
+    check "skips the All track: $e $fmt" '[[ $rc == 0 && $(loud "$out") == 11 ]]'
+  done
+done
+ffmpeg -v error -i mix/gsr-mkv.mkv -map 0:V -map 0:a:1 -map 0:a:0 -c copy mix/last.mkv
+go video mp3 mix/last.mkv
+check "mixes All when it is not first" '[[ $rc == 0 && $(loud mix/last.mp3) == 15 ]]'
 rm -rf "$HOME/.config"
 stub ffmpeg 'echo " V..... mpeg4 "'
 go video h264 "$v"; rm bin/ffmpeg

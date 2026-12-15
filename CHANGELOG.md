@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Dolphin tags are copied to the result, unless metadata is removed or several PDFs are merged
+- Video: the "All" track of GPU Screen Recorder is left out when audio tracks are mixed, so the sound is not doubled
 
 ## 1.1.0
 
