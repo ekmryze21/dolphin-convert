@@ -210,6 +210,32 @@ check "office (stubbed)" '[[ $(<w.pdf) == pdf ]]'
 
 for fmt in docx csv; do go office $fmt w.docx; done
 check "office formats" '[[ -s "w (1).docx" && -s w.csv ]]'
+tag() { /usr/bin/python3 -c 'import os, sys; os.setxattr(sys.argv[2], "user.xdg.tags", sys.argv[1].encode())' "$@"; }
+tags() { /usr/bin/python3 -c 'import os, sys; print(os.getxattr(sys.argv[1], "user.xdg.tags").decode())' "$1" 2>/dev/null; }
+mkdir tags
+cp "$v" tags/v.mkv; cp s.wav one.pdf doc.pdf b.fb2 w.docx m.jpg tags; cp m.jpg tags/n.jpg
+for f in tags/*; do tag "робота,Mic 1" "$f"; done
+tag other tags/n.jpg
+while read -r k fmt in out; do
+  go "$k" "$fmt" "tags/$in"
+  check "tags: $k $fmt" '[[ $rc == 0 && $(tags "tags/$out") == "робота,Mic 1" ]]'
+done <<'END'
+video copy-mp4 v.mkv v.mp4
+audio mp3 s.wav s.mp3
+image png m.jpg m.png
+pdf png one.pdf one.png
+pdf jpg doc.pdf doc
+office pdf w.docx w.pdf
+ebook epub b.fb2 b.epub
+END
+go image pdf-one tags/m.jpg tags/n.jpg
+check "tags: one pdf takes the first" '[[ $rc == 0 && $(tags tags/m.pdf) == "робота,Mic 1" ]]'
+go pdf merge tags/doc.pdf tags/one.pdf
+check "no tags on merged pdf" '[[ $rc == 0 && -s "tags/doc (1).pdf" && -z $(tags "tags/doc (1).pdf") ]]'
+ANSWER='WebP|High|Original|TRUE|' go image ask tags/m.jpg
+check "no tags without metadata" '[[ $rc == 0 && -s tags/m.webp && -z $(tags tags/m.webp) ]]'
+go image bmp m.jpg
+check "no tags to copy" '[[ $rc == 0 && -s m.bmp && ! -e $HOME/error && -z $(tags m.bmp) ]]'
 rm bin/soffice
 if ! command -v soffice >/dev/null; then
   go office pdf w.docx

@@ -457,6 +457,9 @@ pick_out() {
 
 # Another conversion of the same file may have taken the name meanwhile
 save_result() {
+  # Dolphin tags; fails harmlessly if there are none or the file system has no support
+  [[ $strip == TRUE || $format == merge ]] ||
+    /usr/bin/python3 -Ic 'import os, sys; os.setxattr(sys.argv[2], "user.xdg.tags", os.getxattr(sys.argv[1], "user.xdg.tags"))' "$f" "$part" 2>/dev/null
   while ! mv -nT -- "$part" "$out" 2>"$tmp/log" || [[ -e $part ]]; do
     [[ -e $out || -L $out ]] || return 1
     pick_out "$suffix"
@@ -519,7 +522,7 @@ done
 if [[ $merge ]] && (( ${#failed[@]} )); then
   done_n=0 converted=()  # no PDF with silently missing pages
 elif [[ $merge ]]; then
-  index=$((total - 1)) base=$merge_base
+  index=$((total - 1)) base=$merge_base f=$1  # the result takes the name and tags of the first file
   pick_out .pdf
   part="${out%/*}/.dolphin-convert-$$.pdf"
   if ! { unite && save_result; }; then

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Dolphin tags are copied to the result, unless metadata is removed or several PDFs are merged
+
 ## 1.1.0
 
 - Video: audio tracks are mixed into one, so OBS recordings keep the mic (can be turned off)
