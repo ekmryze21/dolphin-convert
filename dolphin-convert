@@ -208,6 +208,7 @@ exec 3> >("$ui_app" progress "$(t Converting)" "$subtitle" "$(t Cancel)" >/dev/n
 ui=$!
 
 total=$# index=0 done_n=0 failed=() converted=()
+declare -A numbered=()  # original => result that could not take its name
 pass_base=0 pass_span=100 clip_us=0 last_shown=
 
 show_progress() {
@@ -507,6 +508,7 @@ for f in "$@"; do
     done_n=$((done_n + 1)) converted+=("$f")
   elif [[ ! $merge ]] && (( rc == 0 )) && save_result; then
     done_n=$((done_n + 1)) converted+=("$f")
+    [[ $base$suffix == "$f" ]] && numbered[$f]=$out
   else
     rm -rf "$part"
     failed+=("$name: $([[ $err ]] && t "$err" || tail -n1 "$tmp/log")")
@@ -528,8 +530,13 @@ elif [[ $merge ]]; then
   part=
 fi
 # Trash rather than delete, in case the result is bad
-if [[ $trash == TRUE ]] && (( ${#converted[@]} )) && ! gio trash -- "${converted[@]}" 2>"$tmp/log"; then
-  failed+=("$(t "Could not move to trash"): $(tail -n1 "$tmp/log")")
+if [[ $trash == TRUE ]] && (( ${#converted[@]} )); then
+  gio trash -- "${converted[@]}" 2>"$tmp/log" || failed+=("$(t "Could not move to trash"): $(tail -n1 "$tmp/log")")
+  # The original's name is free now; -n skips the ones that stayed
+  for f in "${!numbered[@]}"; do
+    mv -nT -- "${numbered[$f]}" "$f" 2>/dev/null
+    [[ $last_out == "${numbered[$f]}" && ! -e $last_out ]] && last_out=$f
+  done
 fi
 echo 100 >&3 2>/dev/null
 exec 3>&-

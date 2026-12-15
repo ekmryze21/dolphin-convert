@@ -105,6 +105,15 @@ check "strip video" '[[ $rc == 0 ]] && ! ffprobe -v error -show_format -show_str
 stub gio 'printf "%s\n" "$@" >"$HOME/gio"'
 ANSWER='JPG|High|Original|FALSE|TRUE|' go image ask m.jpg
 check "trash original" '[[ $rc == 0 && $(<"$HOME/gio") == $'\''trash\n--\n'\''"$work/m.jpg" ]]'
+check "keeps the number if not trashed" '[[ -s m.jpg && -s "m (2).jpg" ]]'
+mkdir trash; n="trash/a [1]% \$b.jpg"; cp m.jpg "$n"; cp p.png trash/c.png; cp m.jpg trash/c.jpg; cp m.jpg trash/stuck.jpg
+stub gio 'for f in "${@:3}"; do [[ $f == *stuck* ]] || rm -- "$f"; done; [[ $* != *stuck* ]]'
+ANSWER='JPG|High|Original|TRUE|TRUE|' go image ask trash/c.png trash/c.jpg "$n"
+check "result takes the trashed name" '[[ $rc == 0 && $(ls trash | wc -l) == 4 && -s $n && -s trash/c.jpg && -s "trash/c (1).jpg" ]] && ! grep -q secret "$n" trash/c.jpg'
+check "renamed file in notification" 'grep -q "/trash/a%20%5B1%5D%25%20%24b.jpg" "$HOME/notify"'
+ANSWER='JPG|High|Original|TRUE|TRUE|' go image ask trash/stuck.jpg
+check "original that stayed is kept" '[[ $rc == 1 && -s "trash/stuck (1).jpg" ]] && grep -q secret trash/stuck.jpg'
+stub gio 'printf "%s\n" "$@" >"$HOME/gio"'
 rm "$HOME/gio"; echo broken >bad.png
 ANSWER='JPG|High|Original|FALSE|TRUE|' go image ask bad.png
 check "keeps original on failure" '[[ $rc == 1 && ! -e $HOME/gio ]]'
